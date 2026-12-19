@@ -1,0 +1,51 @@
+import pandas as pd 
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error
+import joblib
+
+def load_gu(path):
+  df = pd.read_csv(path, encoding='cp949', skiprows=15)
+  df['거래금액(만원)'] = df['거래금액(만원)'].str.replace(',', '').astype(int)
+  df = df[df['해제사유발생일'] == '-']
+  df = df[df['거래유형'] == '중개거래']
+  return df
+
+suwon_df = pd.concat([
+  load_gu('data/gwonseon_2024.csv'),
+  load_gu('data/gwonseon_2025.csv'),
+  load_gu('data/gwonseon_2026.csv'),
+  load_gu('data/paldal_2024.csv'),
+  load_gu('data/paldal_2025.csv'),
+  load_gu('data/paldal_2026.csv'),
+  load_gu('data/jangan_2024.csv'),
+  load_gu('data/jangan_2025.csv'),
+  load_gu('data/jangan_2026.csv'),
+  load_gu('data/yeongtong_2024.csv'),
+  load_gu('data/yeongtong_2025.csv'),
+  load_gu('data/yeongtong_2026.csv'),
+], ignore_index=True)
+
+suwon_df['주소'] = suwon_df['시군구'] + ' ' + suwon_df['번지']
+
+coords = pd.read_csv('data/complexes_coords.csv')
+suwon_df = suwon_df.merge(coords, on=['단지명', '주소'], how='left')
+
+X = suwon_df[['전용면적(㎡)', '건축년도', '층', '시군구', '계약년월', 'x', 'y']]
+y = suwon_df['거래금액(만원)']
+X = pd.get_dummies(X)
+
+ym = suwon_df['계약년월']
+X_train = X[ym <= 202610]
+y_train = y[ym <= 202610]
+X_val = X[ym >= 202611]
+y_val = y[ym >= 202611]
+
+model = RandomForestRegressor(random_state=42)
+model.fit(X_train, y_train)
+pred = model.predict(X_val)
+
+final_model = RandomForestRegressor(random_state=42)
+final_model.fit(X, y)
+
+joblib.dump({'model': final_model, 'columns': list(X.columns)}, 'model.pkl', compress=3)
+print('model.pkl 저장완료')
