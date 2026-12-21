@@ -44,8 +44,17 @@ model = RandomForestRegressor(random_state=42)
 model.fit(X_train, y_train)
 pred = model.predict(X_val)
 
+print('MAE:', mean_absolute_error(y_val, pred))
+print('치우침:', (y_val - pred).mean())
+
+complex_info = (suwon_df[['단지명', '주소', '시군구', '건축년도', 'x', 'y']].value_counts().reset_index().drop_duplicates(subset=['단지명', '주소']).drop(columns='count').reset_index(drop=True))
+latest_ym = suwon_df['계약년월'].max()
+print(len(complex_info), latest_ym)
+
+
+
 final_model = RandomForestRegressor(random_state=42)
 final_model.fit(X, y)
 
-joblib.dump({'model': final_model, 'columns': list(X.columns)}, 'model.pkl', compress=3)
+joblib.dump({'model': final_model, 'columns': list(X.columns), 'complexes': complex_info, 'latest_ym': latest_ym, }, 'model.pkl', compress=3)
 print('model.pkl 저장완료')
