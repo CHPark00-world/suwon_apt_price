@@ -2,6 +2,7 @@ import joblib
 import pandas as pd
 from fastapi import HTTPException, FastAPI
 from pydantic import BaseModel
+from fastapi.middleware.cors import CORSMiddleware
 
 saved = joblib.load('model.pkl')
 model = saved['model']
@@ -10,6 +11,14 @@ complexes = saved['complexes']
 latest_ym = saved['latest_ym']
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 @app.get('/complexes')
 def get_complexes():
