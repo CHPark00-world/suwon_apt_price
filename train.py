@@ -47,11 +47,26 @@ pred = model.predict(X_val)
 print('MAE:', mean_absolute_error(y_val, pred))
 print('치우침:', (y_val - pred).mean())
 
-complex_info = (suwon_df[['단지명', '주소', '시군구', '건축년도', 'x', 'y']].value_counts().reset_index().drop_duplicates(subset=['단지명', '주소']).drop(columns='count').reset_index(drop=True))
+complex_info = (
+    suwon_df[['단지명', '주소', '시군구', '건축년도', 'x', 'y']]
+    .sort_values('건축년도', ascending=False)
+    .drop_duplicates(subset=['단지명', '주소'])
+    .reset_index(drop=True)
+)
 latest_ym = suwon_df['계약년월'].max()
-print(len(complex_info), latest_ym)
 
+area_info = (
+    suwon_df.groupby(['단지명', '주소'])
+    .agg(
+        areas=('전용면적(㎡)', lambda s: sorted(s.unique())),
+        max_floor=('층', 'max'),
+    )
+    .reset_index()
+)
 
+complex_info = complex_info.merge(area_info, on=['단지명', '주소'], how='left')
+print(len(complex_info))
+print(complex_info[['단지명', 'areas', 'max_floor']].head())
 
 final_model = RandomForestRegressor(random_state=42)
 final_model.fit(X, y)

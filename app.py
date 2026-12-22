@@ -37,6 +37,12 @@ def predict(req: PredictRequest):
 
   c = complexes.iloc[req.complex_id]
 
+  if req.area not in c['areas']:
+    raise HTTPException(status_code=400, detail='이 단지에 없는 면적입니다.')
+
+  if req.floor < 1 or req.floor > c['max_floor']:
+    raise HTTPException(status_code=400, detail='이 단지의 층 범위를 벗어났습니다.')
+
   row = pd.DataFrame([{
     '전용면적(㎡)': req.area,
     '건축년도': c['건축년도'],
