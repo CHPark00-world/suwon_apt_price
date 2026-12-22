@@ -40,7 +40,7 @@ y_train = y[ym <= 202610]
 X_val = X[ym >= 202611]
 y_val = y[ym >= 202611]
 
-model = RandomForestRegressor(random_state=42)
+model = RandomForestRegressor(n_estimators=30, min_samples_leaf=2, random_state=42)
 model.fit(X_train, y_train)
 pred = model.predict(X_val)
 
@@ -73,7 +73,7 @@ trades = trades[['complex_id', '전용면적(㎡)', '층', '계약년월', '계�
 print(trades.shape)
 print(trades['complex_id'].isna().sum())
 
-final_model = RandomForestRegressor(random_state=42)
+final_model = RandomForestRegressor(n_estimators=30, min_samples_leaf=2, random_state=42)
 final_model.fit(X, y)
 
 joblib.dump({'model': final_model, 'columns': list(X.columns), 'complexes': complex_info, 'latest_ym': latest_ym, 'trades': trades }, 'model.pkl', compress=3)
