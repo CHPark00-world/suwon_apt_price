@@ -40,6 +40,7 @@ function formatDate(ym: number, day: number) {
 
 function App() {
   const [complexes, setComplexes] = useState<Complex[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Complex | null>(null);
   const [area, setArea] = useState(0);
   const [floor, setFloor] = useState('1');
@@ -50,9 +51,26 @@ function App() {
   const [map, setMap] = useState<LeafletMap | null>(null);
 
   useEffect(() => {
-    fetch(`${API}/complexes`)
-      .then((res) => res.json())
-      .then((data) => setComplexes(data));
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const res = await fetch(`${API}/complexes`);
+        if (!res.ok) throw new Error('서버 응답 오류');
+        const data = await res.json();
+        if (!cancelled) {
+          setComplexes(data);
+          setLoading(false);
+        }
+      } catch {
+        if (!cancelled) setTimeout(load, 5000);
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -144,6 +162,28 @@ function App() {
           );
         })}
       </MapContainer>
+
+      {loading && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 32,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1000,
+            padding: '12px 20px',
+            background: '#1f2937',
+            color: '#ffffff',
+            borderRadius: 8,
+            fontSize: 14,
+            textAlign: 'center',
+          }}
+        >
+          단지 정보를 불러오는 중입니다.
+          <br />
+          서버가 쉬고 있었다면 1분 정도 걸릴 수 있어요.
+        </div>
+      )}
 
       <div
         style={{
