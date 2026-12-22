@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Tooltip } from 'react-leaflet';
+import type { Map as LeafletMap } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 const API = 'http://127.0.0.1:8000';
@@ -45,6 +46,8 @@ function App() {
   const [price, setPrice] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [trades, setTrades] = useState<Trade[]>([]);
+  const [query, setQuery] = useState('');
+  const [map, setMap] = useState<LeafletMap | null>(null);
 
   useEffect(() => {
     fetch(`${API}/complexes`)
@@ -66,6 +69,12 @@ function App() {
     setPrice(null);
     setError('');
     setTrades([]);
+  };
+
+  const handleSearchPick = (c: Complex) => {
+    handleSelect(c);
+    setQuery('');
+    map?.flyTo([c.y, c.x], 16);
   };
 
   const handlePredict = async () => {
@@ -91,6 +100,10 @@ function App() {
     setPrice(data.price);
   };
 
+  const keyword = query.trim();
+  const results =
+    keyword === '' ? [] : complexes.filter((c) => c.단지명.includes(keyword)).slice(0, 8);
+
   const tradeAvg =
     trades.length > 0
       ? Math.round(trades.reduce((sum, t) => sum + t.price, 0) / trades.length)
@@ -101,6 +114,7 @@ function App() {
   return (
     <div style={{ position: 'relative' }}>
       <MapContainer
+        ref={setMap}
         center={[37.2636, 127.0286]}
         zoom={12}
         preferCanvas
@@ -110,23 +124,75 @@ function App() {
           attribution="&copy; OpenStreetMap contributors"
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        {complexes.map((c) => (
-          <CircleMarker
-            key={c.complex_id}
-            center={[c.y, c.x]}
-            radius={6}
-            eventHandlers={{ click: () => handleSelect(c) }}
-            pathOptions={{
-              color: '#ffffff',
-              weight: 1.5,
-              fillColor: '#2563eb',
-              fillOpacity: 0.9,
+        {complexes.map((c) => {
+          const isSelected = selected?.complex_id === c.complex_id;
+          return (
+            <CircleMarker
+              key={c.complex_id}
+              center={[c.y, c.x]}
+              radius={isSelected ? 9 : 6}
+              eventHandlers={{ click: () => handleSelect(c) }}
+              pathOptions={{
+                color: '#ffffff',
+                weight: 1.5,
+                fillColor: isSelected ? '#dc2626' : '#2563eb',
+                fillOpacity: 0.9,
+              }}
+            >
+              <Tooltip>{c.단지명}</Tooltip>
+            </CircleMarker>
+          );
+        })}
+      </MapContainer>
+
+      <div
+        style={{
+          position: 'absolute',
+          top: 16,
+          left: 60,
+          zIndex: 1000,
+          width: 260,
+        }}
+      >
+        <input
+          type="text"
+          placeholder="단지 이름 검색"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            padding: 10,
+            border: '1px solid #cccccc',
+            borderRadius: 8,
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+          }}
+        />
+        {results.length > 0 && (
+          <div
+            style={{
+              marginTop: 4,
+              background: '#ffffff',
+              borderRadius: 8,
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+              overflow: 'hidden',
             }}
           >
-            <Tooltip>{c.단지명}</Tooltip>
-          </CircleMarker>
-        ))}
-      </MapContainer>
+            {results.map((c) => (
+              <div
+                key={c.complex_id}
+                onClick={() => handleSearchPick(c)}
+                style={{ padding: '8px 10px', cursor: 'pointer', borderBottom: '1px solid #f0f0f0' }}
+              >
+                <div style={{ fontSize: 14 }}>{c.단지명}</div>
+                <div style={{ fontSize: 12, color: '#666666' }}>
+                  {c.시군구.replace('경기도 수원시 ', '')}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {selected && (
         <div
