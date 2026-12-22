@@ -9,6 +9,7 @@ model = saved['model']
 columns = saved['columns']
 complexes = saved['complexes']
 latest_ym = saved['latest_ym']
+trades = saved['trades']
 
 app = FastAPI()
 
@@ -56,3 +57,18 @@ def predict(req: PredictRequest):
   row = pd.get_dummies(row).reindex(columns=columns, fill_value=0)
   price = model.predict(row)[0]
   return {'price': round(float(price))}
+
+@app.get('/complexes/{complex_id}/trades')
+def get_trades(complex_id: int, area: float):
+  if complex_id < 0 or complex_id >= len(complexes):
+    raise HTTPException(status_code=404, detail='없는 단지입니다.')
+
+  result = trades[(trades['complex_id'] == complex_id) & (trades['전용면적(㎡)'] == area)]
+  result = result.sort_values(['계약년월', '계약일'], ascending=False).head(5)
+  result = result.rename(columns={
+    '계약년월': 'ym',
+    '계약일': 'day',
+    '층': 'floor',
+    '거래금액(만원)': 'price',
+  })
+  return result[['ym', 'day', 'floor', 'price']].to_dict(orient='records')

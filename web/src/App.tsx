@@ -16,12 +16,25 @@ type Complex = {
   max_floor: number;
 };
 
+type Trade = {
+  ym: number;
+  day: number;
+  floor: number;
+  price: number;
+};
+
 function formatPrice(manwon: number) {
   const eok = Math.floor(manwon / 10000);
   const rest = manwon % 10000;
   if (eok === 0) return `${rest.toLocaleString()}만 원`;
   if (rest === 0) return `${eok}억 원`;
   return `${eok}억 ${rest.toLocaleString()}만 원`;
+}
+
+function formatDate(ym: number, day: number) {
+  const year = Math.floor(ym / 100);
+  const month = ym % 100;
+  return `${year}.${month}.${day}`;
 }
 
 function App() {
@@ -31,6 +44,7 @@ function App() {
   const [floor, setFloor] = useState('1');
   const [price, setPrice] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [trades, setTrades] = useState<Trade[]>([]);
 
   useEffect(() => {
     fetch(`${API}/complexes`)
@@ -38,12 +52,20 @@ function App() {
       .then((data) => setComplexes(data));
   }, []);
 
+  useEffect(() => {
+    if (!selected) return;
+    fetch(`${API}/complexes/${selected.complex_id}/trades?area=${area}`)
+      .then((res) => res.json())
+      .then((data) => setTrades(data));
+  }, [selected, area]);
+
   const handleSelect = (c: Complex) => {
     setSelected(c);
     setArea(c.areas[0]);
     setFloor(String(Math.min(10, c.max_floor)));
     setPrice(null);
     setError('');
+    setTrades([]);
   };
 
   const handlePredict = async () => {
@@ -68,6 +90,13 @@ function App() {
     }
     setPrice(data.price);
   };
+
+  const tradeAvg =
+    trades.length > 0
+      ? Math.round(trades.reduce((sum, t) => sum + t.price, 0) / trades.length)
+      : null;
+  const gap = price !== null && tradeAvg !== null ? (price - tradeAvg) / tradeAvg : null;
+  const showWarning = gap !== null && Math.abs(gap) > 0.2;
 
   return (
     <div style={{ position: 'relative' }}>
@@ -121,7 +150,10 @@ function App() {
             전용면적
             <select
               value={area}
-              onChange={(e) => setArea(Number(e.target.value))}
+              onChange={(e) => {
+                setArea(Number(e.target.value));
+                setPrice(null);
+              }}
               style={{ display: 'block', width: '100%', boxSizing: 'border-box', padding: 6 }}
             >
               {selected.areas.map((a) => (
@@ -153,9 +185,51 @@ function App() {
           {price !== null && (
             <div style={{ marginTop: 12 }}>
               <strong style={{ fontSize: 20 }}>약 {formatPrice(price)}</strong>
-              <p style={{ margin: '4px 0 0', fontSize: 12, color: '#666666' }}>
-                최근 시세 기준 추정치이며, 실제 거래가와 평균 3,500만 원 안팎 차이 날 수 있습니다.
+
+              {showWarning && gap !== null && tradeAvg !== null ? (
+                <p
+                  style={{
+                    margin: '8px 0 0',
+                    padding: 8,
+                    fontSize: 12,
+                    color: '#92400e',
+                    background: '#fef3c7',
+                    borderRadius: 6,
+                  }}
+                >
+                  예상가가 최근 실거래 평균({formatPrice(tradeAvg)})보다{' '}
+                  {Math.abs(Math.round(gap * 100))}% {gap > 0 ? '높습니다' : '낮습니다'}. 거래가
+                  드문 단지는 예측이 부정확할 수 있으니 아래 실거래가를 우선 참고하세요.
+                </p>
+              ) : (
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: '#666666' }}>
+                  최근 시세 기준 추정치이며, 실제 거래가와 평균 3,500만 원 안팎 차이 날 수 있습니다.
+                </p>
+              )}
+            </div>
+          )}
+
+          {trades.length > 0 && (
+            <div style={{ marginTop: 16, borderTop: '1px solid #e5e5e5', paddingTop: 12 }}>
+              <p style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 600 }}>
+                이 면적의 최근 실거래
               </p>
+              {trades.map((t, i) => (
+                <div
+                  key={i}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: 13,
+                    padding: '2px 0',
+                  }}
+                >
+                  <span style={{ color: '#666666' }}>
+                    {formatDate(t.ym, t.day)} · {t.floor}층
+                  </span>
+                  <span>{formatPrice(t.price)}</span>
+                </div>
+              ))}
             </div>
           )}
         </div>

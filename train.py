@@ -65,11 +65,16 @@ area_info = (
 )
 
 complex_info = complex_info.merge(area_info, on=['단지명', '주소'], how='left')
-print(len(complex_info))
-print(complex_info[['단지명', 'areas', 'max_floor']].head())
+complex_ids = complex_info.reset_index()[['index', '단지명', '주소']].rename(columns={'index': 'complex_id'})
+
+trades = suwon_df.merge(complex_ids, on=['단지명', '주소'], how='left')
+trades = trades[['complex_id', '전용면적(㎡)', '층', '계약년월', '계약일', '거래금액(만원)']]
+
+print(trades.shape)
+print(trades['complex_id'].isna().sum())
 
 final_model = RandomForestRegressor(random_state=42)
 final_model.fit(X, y)
 
-joblib.dump({'model': final_model, 'columns': list(X.columns), 'complexes': complex_info, 'latest_ym': latest_ym, }, 'model.pkl', compress=3)
+joblib.dump({'model': final_model, 'columns': list(X.columns), 'complexes': complex_info, 'latest_ym': latest_ym, 'trades': trades }, 'model.pkl', compress=3)
 print('model.pkl 저장완료')
