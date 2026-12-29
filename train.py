@@ -2,6 +2,7 @@ import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error
 import joblib
+import os
 
 def load_gu(path):
   df = pd.read_csv(path, encoding='cp949', skiprows=15)
@@ -49,7 +50,7 @@ print('치우침:', (y_val - pred).mean())
 
 complex_info = (
     suwon_df[['단지명', '주소', '시군구', '건축년도', 'x', 'y']]
-    .sort_values('건축년도', ascending=False)
+    .sort_values('건축년도', ascending=False, kind='stable')
     .drop_duplicates(subset=['단지명', '주소'])
     .reset_index(drop=True)
 )
@@ -65,6 +66,11 @@ area_info = (
 )
 
 complex_info = complex_info.merge(area_info, on=['단지명', '주소'], how='left')
+os.makedirs('web/public', exist_ok=True)
+complex_info.reset_index().rename(columns={'index': 'complex_id'}).to_json(
+  'web/public/complexes.json', orient='records', force_ascii=False
+)
+print('complexes.json 저장완료')
 complex_ids = complex_info.reset_index()[['index', '단지명', '주소']].rename(columns={'index': 'complex_id'})
 
 trades = suwon_df.merge(complex_ids, on=['단지명', '주소'], how='left')

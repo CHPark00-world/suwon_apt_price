@@ -40,7 +40,7 @@ function formatDate(ym: number, day: number) {
 
 function App() {
   const [complexes, setComplexes] = useState<Complex[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [serverReady, setServerReady] = useState(false);
   const [selected, setSelected] = useState<Complex | null>(null);
   const [area, setArea] = useState(0);
   const [floor, setFloor] = useState('1');
@@ -53,6 +53,15 @@ function App() {
   useEffect(() => {
     let cancelled = false;
 
+    // 1) 화면에 들어 있는 단지 목록 파일로 점을 먼저 그린다
+    fetch('/complexes.json')
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled) setComplexes((prev) => (prev.length === 0 ? data : prev));
+      })
+      .catch(() => {});
+
+    // 2) 서버가 응답하면 서버의 목록으로 바꾼다 (실패하면 5초 뒤 다시 시도)
     const load = async () => {
       try {
         const res = await fetch(`${API}/complexes`);
@@ -60,7 +69,7 @@ function App() {
         const data = await res.json();
         if (!cancelled) {
           setComplexes(data);
-          setLoading(false);
+          setServerReady(true);
         }
       } catch {
         if (!cancelled) setTimeout(load, 5000);
@@ -74,11 +83,12 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || !serverReady) return;
     fetch(`${API}/complexes/${selected.complex_id}/trades?area=${area}`)
       .then((res) => res.json())
-      .then((data) => setTrades(data));
-  }, [selected, area]);
+      .then((data) => setTrades(data))
+      .catch(() => {});
+  }, [selected, area, serverReady]);
 
   const handleSelect = (c: Complex) => {
     setSelected(c);
@@ -100,22 +110,26 @@ function App() {
     setError('');
     setPrice(null);
 
-    const res = await fetch(`${API}/predict`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        complex_id: selected.complex_id,
-        area: area,
-        floor: Number(floor),
-      }),
-    });
-    const data = await res.json();
+    try {
+      const res = await fetch(`${API}/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          complex_id: selected.complex_id,
+          area: area,
+          floor: Number(floor),
+        }),
+      });
+      const data = await res.json();
 
-    if (!res.ok) {
-      setError(data.detail ?? '요청을 처리하지 못했습니다.');
-      return;
+      if (!res.ok) {
+        setError(data.detail ?? '요청을 처리하지 못했습니다.');
+        return;
+      }
+      setPrice(data.price);
+    } catch {
+      setError('서버가 아직 준비 중입니다. 잠시 뒤 다시 눌러 주세요.');
     }
-    setPrice(data.price);
   };
 
   const keyword = query.trim();
@@ -163,7 +177,7 @@ function App() {
         })}
       </MapContainer>
 
-      {loading && (
+      {!serverReady && (
         <div
           style={{
             position: 'absolute',
@@ -179,9 +193,9 @@ function App() {
             textAlign: 'center',
           }}
         >
-          단지 정보를 불러오는 중입니다.
+          예측 서버를 깨우는 중입니다.
           <br />
-          서버가 쉬고 있었다면 1분 정도 걸릴 수 있어요.
+          예상가와 실거래가는 1분쯤 뒤부터 볼 수 있어요.
         </div>
       )}
 
@@ -309,7 +323,7 @@ function App() {
                 </p>
               ) : (
                 <p style={{ margin: '4px 0 0', fontSize: 12, color: '#666666' }}>
-                  최근 시세 기준 추정치이며, 실제 거래가와 평균 3,500만 원 안팎 차이 날 수 있습니다.
+                  최근 시세 기준 추정치이며, 실제 거래가와 평균 3,600만 원 안팎 차이 날 수 있습니다.
                 </p>
               )}
             </div>
